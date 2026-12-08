@@ -9,7 +9,7 @@ REST + WebSocket API the web app consumes. See also `refract-contracts` and
 
 ## Stack
 
-- **Express** REST API + **ws** WebSocket feed
+- **NestJS** REST API using Express + **ws** WebSocket feed
 - **PostgreSQL** for policy / claim / pool snapshots (`src/db/schema.sql`)
 - **Redis** (ioredis) for caching & pub-sub
 - **@stellar/stellar-sdk** for Soroban interaction
@@ -133,24 +133,6 @@ Stellar network configuration is inconsistent:
 ```
 
 
-
-For an existing database, apply
-`src/db/migrations/001_soroban_pool_events.sql` to add idempotent storage and
-checkpoints for Soroban pool events. Once `REFRACT_POOL_CONTRACT_ID` is set,
-the backend polls the configured Soroban RPC endpoint every 10 seconds and
-stores policy purchases, capital deposits/withdrawals, and settled claims in
-`soroban_pool_events`. Set `SOROBAN_EVENT_START_LEDGER` to an RPC-retained
-ledger for the first run; subsequent progress is checkpointed in Postgres.
-
-For an e
-
-For an existing database, apply
-`src/db/migrations/001_soroban_pool_events.sql` to add idempotent storage and
-checkpoints for Soroban pool events. Once `REFRACT_POOL_CONTRACT_ID` is set,
-the backend polls the configured Soroban RPC endpoint every 10 seconds and
-stores policy purchases, capital deposits/withdrawals, and settled claims in
-`soroban_pool_events`. Set `SOROBAN_EVENT_START_LEDGER` to an RPC-retained
-ledger for the first run; subsequent progress is checkpointed in Postgres.
 
 For an existing database, apply
 `src/db/migrations/001_soroban_pool_events.sql` to add idempotent storage and
@@ -289,12 +271,13 @@ refuses to start when `NODE_ENV=production`.
 |---|---|
 | `npm run dev` | Hot-reloading dev server (ts-node + nodemon) |
 | `npm run build` | Compile TypeScript to `dist/` |
-| `npm start` | Run the compiled server |
+| `npm run start:prod` | Run the compiled server after `npm run build` |
 | `npm run start:worker` / `start:worker:prod` | Run the worker tier (dev / compiled) |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint over `src/` |
 | `npm run test:unit` | Jest unit tests (includes property-based tests) |
-| `npm test` | Full suite: `test:unit` followed by `test:contracts` |
+| `npm test` | Run the Jest suite under `src/` |
+| `npm run test:integration` | Run the PostgreSQL integration suite with Docker |
 | `npm run test:property` | Only the property-based / fuzz suites (`*.property.spec.ts`); set `FC_NUM_RUNS=20000` for a deeper soak, `FC_SEED=<seed>` to replay a failure |
 
 ## Operator CLI
@@ -461,9 +444,6 @@ reads, and 60/minute for coverage catalogs.
 > Before building a caller-signed policy purchase or pool-capital XDR, the
 > backend checks via Horizon that the caller's account exists and has a
 > positive native XLM balance, and returns a funding instruction if not.
-> This README predates the NestJS migration in some other places (route
-> layout, stack description) — a fuller pass is pending; see
-> [`CONTRIBUTING.md`](./CONTRIBUTING.md).
 
 ### Oracle feed config validation
 

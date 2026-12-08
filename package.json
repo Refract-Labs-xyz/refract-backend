@@ -4,12 +4,6 @@
   "description": "Refract Protocol backend — oracle monitoring, claim processing, premium quoting",
   "main": "dist/main.js",
   "private": true,
-  "workspaces": [
-    "refract-backend",
-    "refract-frontend",
-    "refract-contracts"
-  ],
-  "main": "dist/main.js",
   "scripts": {
     "build": "nest build",
     "dev": "nodemon --exec ts-node src/main.ts",
@@ -21,12 +15,12 @@
     "start:worker:prod": "node dist/worker",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint \"src/**/*.ts\"",
-    "test": "npm run test:unit && npm run test:contracts",
+    "test": "jest",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
-    "test:property": "jest --testRegex '.*\\.property\\.spec\\.ts$'",
+    "test:property": "jest --testMatch '<rootDir>/**/*.property.spec.ts'",
     "test:integration": "jest --config test/integration/jest.integration.config.ts --runInBand",
-    "test:unit": "npm run test --workspaces --if-present",
+    "test:unit": "jest",
     "test:contracts": "node test/contracts/verify.js",
     "test:contracts:update": "node test/contracts/verify.js --update",
     "attack-cost": "node scripts/attack-cost.js",
@@ -108,9 +102,9 @@
     "preset": "ts-jest",
     "testEnvironment": "node",
     "rootDir": "src",
-    "testRegex": ".*\\.spec\\.ts$",
     "testMatch": [
-      "**/src/**/*.spec.ts"
+      "<rootDir>/**/*.spec.ts",
+      "<rootDir>/**/*.test.ts"
     ],
     "moduleFileExtensions": [
       "js",
