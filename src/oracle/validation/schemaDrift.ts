@@ -83,228 +83,228 @@ export function isRateLimitResponse(payload: unknown): boolean {
     return true;
   }
   return false;
-+}
-+
-+function redact(value: unknown, depth = 0): unknown {
-+  if (depth > 6) return REDACTED;
-+  if (Array.isArray(value)) {
-+    return value.slice(0, 20).map((v) => redact(v, depth + 1));
-+  }
-+  if (value && typeof value === 'object') {
-+    const out: Record<string, unknown> = {};
-+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-+      out[k] = SENSITIVE_KEY.test(k) ? REDACTED : redact(v, depth + 1);
-+    }
-+    return out;
-+  }
-+  return value;
-+}
-+
-+/** Capture a redacted, size-limited sample of the offending payload. */
-+export function captureSample(payload: unknown): unknown {
-+  const redacted = redact(payload);
-+  try {
-+    const serialized = JSON.stringify(redacted);
-+    if (serialized.length <= MAX_SAMPLE_BYTES) return redacted;
-+    return { truncated: true, preview: serialized.slice(0, MAX_SAMPLE_BYTES) };
-+  } catch {
-+    return { truncated: true, preview: String(payload).slice(0, MAX_SAMPLE_BYTES) };
-+  }
-+}
-+
-+function typeOf(value: unknown): FieldType | 'null' | 'undefined' {
-+  if (value === null) return 'null';
-+  if (value === undefined) return 'undefined';
-+  if (Array.isArray(value)) return 'array';
-+  return typeof value as FieldType;
-+}
-+
-+function validateField(
-+  path: string,
-+  shape: FieldShape,
-+  value: unknown,
-+  issues: DriftIssue[],
-+): void {
-+  const actual = typeOf(value);
-+
-+  if (actual === 'undefined') {
-+    if (shape.required) {
-+      issues.push({
-+        path,
-+        kind: 'missing_required',
-+        detail: `required field missing (expected ${shape.type})`,
-+        severity: 'breaking',
-+      });
-+    }
-+    return;
-+  }
-+
-+  if (actual === 'null') {
-+    if (shape.required && !shape.nullable) {
-+      issues.push({
-+        path,
-+        kind: 'null_required',
-+        detail: 'required field is null',
-+        severity: 'breaking',
-+      });
-+    }
-+    return;
-+  }
-+
-+  if (actual !== shape.type) {
-+    issues.push({
-+      path,
-+      kind: 'type_mismatch',
-+      detail: `expected ${shape.type}, got ${actual}`,
-+      severity: 'breaking',
-+    });
-+    return;
-+  }
-+
-+  if (shape.type === 'number' && shape.unit && !Number.isFinite(value as number)) {
-+    issues.push({
-+      path,
-+      kind: 'unit_missing',
-+      detail: `numeric field with unit '${shape.unit}' is not finite`,
-+      severity: 'breaking',
-+    });
-+  }
-+
-+  if (shape.type === 'object' && shape.fields) {
-+    const obj = value as Record<string, unknown>;
-+    for (const [key, childShape] of Object.entries(shape.fields)) {
-+      validateField(`${path}.${key}`, childShape, obj[key], issues);
-+    }
-+    for (const key of Object.keys(obj)) {
-+      if (!(key in shape.fields)) {
-+        issues.push({
-+          path: `${path}.${key}`,
-+          kind: 'optional_added',
-+          detail: 'unexpected field added by provider',
-+          severity: 'drift',
-+        });
-+      }
-+    }
-+  }
-+
-+  if (shape.type === 'array' && shape.items) {
-+    const arr = value as unknown[];
-+    if (arr.length === 0) {
-+      issues.push({
-+        path,
-+        kind: 'empty_array',
-+        detail: 'array arrived empty',
-+        severity: 'drift',
-+      });
-+      return;
-+    }
-+    arr.forEach((item, i) => validateField(`${path}[${i}]`, shape.items as FieldShape, item, issues));
-+  }
-+}
-+
-+/**
-+ * Validate a provider payload against its declared shape. Must be called
-+ * before parsing/normalization.
-+ */
-+export function validateResponseShape(shape: ResponseShape, payload: unknown): DriftResult {
-+  const checkedAt = new Date().toISOString();
-+
-+  if (isRateLimitResponse(payload)) {
-+    return {
-+      provider: shape.provider,
-+      shapeVersion: shape.version,
-+      classification: 'ok',
-+      issues: [],
-+      rateLimited: true,
-+      checkedAt,
-+    };
-+  }
-+
-+  const issues: DriftIssue[] = [];
-+  const actual = typeOf(payload);
-+  if (actual !== 'object') {
-+    issues.push({
-+      path: '$',
-+      kind: 'type_mismatch',
-+      detail: `expected object payload, got ${actual}`,
-+      severity: 'breaking',
-+    });
-+  } else {
-+    const obj = payload as Record<string, unknown>;
-+    for (const [key, fieldShape] of Object.entries(shape.fields)) {
-+      validateField(key, fieldShape, obj[key], issues);
-+    }
-+    for (const key of Object.keys(obj)) {
-+      if (!(key in shape.fields)) {
-+        issues.push({
-+          path: key,
-+          kind: 'optional_added',
-+          detail: 'unexpected top-level field added by provider',
-+          severity: 'drift',
-+        });
-+      }
-+    }
-+  }
-+
-+  const breaking = issues.some((i) => i.severity === 'breaking');
+}
+
+function redact(value: unknown, depth = 0): unknown {
+  if (depth > 6) return REDACTED;
+  if (Array.isArray(value)) {
+    return value.slice(0, 20).map((v) => redact(v, depth + 1));
+  }
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      out[k] = SENSITIVE_KEY.test(k) ? REDACTED : redact(v, depth + 1);
+    }
+    return out;
+  }
+  return value;
+}
+
+/** Capture a redacted, size-limited sample of the offending payload. */
+export function captureSample(payload: unknown): unknown {
+  const redacted = redact(payload);
+  try {
+    const serialized = JSON.stringify(redacted);
+    if (serialized.length <= MAX_SAMPLE_BYTES) return redacted;
+    return { truncated: true, preview: serialized.slice(0, MAX_SAMPLE_BYTES) };
+  } catch {
+    return { truncated: true, preview: String(payload).slice(0, MAX_SAMPLE_BYTES) };
+  }
+}
+
+function typeOf(value: unknown): FieldType | 'null' | 'undefined' {
+  if (value === null) return 'null';
+  if (value === undefined) return 'undefined';
+  if (Array.isArray(value)) return 'array';
+  return typeof value as FieldType;
+}
+
+function validateField(
+  path: string,
+  shape: FieldShape,
+  value: unknown,
+  issues: DriftIssue[],
+): void {
+  const actual = typeOf(value);
+
+  if (actual === 'undefined') {
+    if (shape.required) {
+      issues.push({
+        path,
+        kind: 'missing_required',
+        detail: `required field missing (expected ${shape.type})`,
+        severity: 'breaking',
+      });
+    }
+    return;
+  }
+
+  if (actual === 'null') {
+    if (shape.required && !shape.nullable) {
+      issues.push({
+        path,
+        kind: 'null_required',
+        detail: 'required field is null',
+        severity: 'breaking',
+      });
+    }
+    return;
+  }
+
+  if (actual !== shape.type) {
+    issues.push({
+      path,
+      kind: 'type_mismatch',
+      detail: `expected ${shape.type}, got ${actual}`,
+      severity: 'breaking',
+    });
+    return;
+  }
+
+  if (shape.type === 'number' && shape.unit && !Number.isFinite(value as number)) {
+    issues.push({
+      path,
+      kind: 'unit_missing',
+      detail: `numeric field with unit '${shape.unit}' is not finite`,
+      severity: 'breaking',
+    });
+  }
+
+  if (shape.type === 'object' && shape.fields) {
+    const obj = value as Record<string, unknown>;
+    for (const [key, childShape] of Object.entries(shape.fields)) {
+      validateField(`${path}.${key}`, childShape, obj[key], issues);
+    }
+    for (const key of Object.keys(obj)) {
+      if (!(key in shape.fields)) {
+        issues.push({
+          path: `${path}.${key}`,
+          kind: 'optional_added',
+          detail: 'unexpected field added by provider',
+          severity: 'drift',
+        });
+      }
+    }
+  }
+
+  if (shape.type === 'array' && shape.items) {
+    const arr = value as unknown[];
+    if (arr.length === 0) {
+      issues.push({
+        path,
+        kind: 'empty_array',
+        detail: 'array arrived empty',
+        severity: 'drift',
+      });
+      return;
+    }
+    arr.forEach((item, i) => validateField(`${path}[${i}]`, shape.items as FieldShape, item, issues));
+  }
+}
+
+/**
+ * Validate a provider payload against its declared shape. Must be called
+ * before parsing/normalization.
+ */
+export function validateResponseShape(shape: ResponseShape, payload: unknown): DriftResult {
+  const checkedAt = new Date().toISOString();
+
+  if (isRateLimitResponse(payload)) {
+    return {
+      provider: shape.provider,
+      shapeVersion: shape.version,
+      classification: 'ok',
+      issues: [],
+      rateLimited: true,
+      checkedAt,
+    };
+  }
+
+  const issues: DriftIssue[] = [];
+  const actual = typeOf(payload);
+  if (actual !== 'object') {
+    issues.push({
+      path: '$',
+      kind: 'type_mismatch',
+      detail: `expected object payload, got ${actual}`,
+      severity: 'breaking',
+    });
+  } else {
+    const obj = payload as Record<string, unknown>;
+    for (const [key, fieldShape] of Object.entries(shape.fields)) {
+      validateField(key, fieldShape, obj[key], issues);
+    }
+    for (const key of Object.keys(obj)) {
+      if (!(key in shape.fields)) {
+        issues.push({
+          path: key,
+          kind: 'optional_added',
+          detail: 'unexpected top-level field added by provider',
+          severity: 'drift',
+        });
+      }
+    }
+  }
+
+  const breaking = issues.some((i) => i.severity === 'breaking');
   const classification: DriftClassification = breaking
     ? 'breaking'
     : issues.length > 0
       ? 'drift'
       : 'ok';
-+
-+  return {
-+    provider: shape.provider,
-+    shapeVersion: shape.version,
-+    classification,
-+    issues,
-+    sample: classification === 'ok' ? undefined : captureSample(payload),
-+    rateLimited: false,
-+    checkedAt,
-+  };
-+}
-+
-+/**
-+ * Declared response shapes for each provider. Kept separate from parsing code
-+ * so the contract can be reviewed and versioned independently.
-+ */
-+export const PROVIDER_SHAPES: Record<ProviderId, ResponseShape> = {
-+  coingecko: {
-+    provider: 'coingecko',
-+    version: '1.0.0',
-+    fields: {
-+      prices: {
-+        type: 'array',
-+        required: true,
-+        items: {
-+          type: 'array',
-+          items: { type: 'number', unit: 'usd' },
-+        },
-+      },
-+    },
-+  },
-+  horizon: {
-+    provider: 'horizon',
-+    version: '1.0.0',
-+    fields: {
-+      _embedded: {
-+        type: 'object',
-+        required: true,
-+        fields: {
-+          records: { type: 'array', required: true, items: { type: 'object' } },
-+        },
-+      },
-+    },
-+  },
-+  defillama: {
-+    provider: 'defillama',
-+    version: '1.0.0',
-+    fields: {
-+      coins: { type: 'object', required: true },
-+    },
-+  },
-+};
-+
-+export function getProviderShape(provider: ProviderId): ResponseShape {
-+  return PROVIDER_SHAPES[provider];
-+}
+
+  return {
+    provider: shape.provider,
+    shapeVersion: shape.version,
+    classification,
+    issues,
+    sample: classification === 'ok' ? undefined : captureSample(payload),
+    rateLimited: false,
+    checkedAt,
+  };
+}
+
+/**
+ * Declared response shapes for each provider. Kept separate from parsing code
+ * so the contract can be reviewed and versioned independently.
+ */
+export const PROVIDER_SHAPES: Record<ProviderId, ResponseShape> = {
+  coingecko: {
+    provider: 'coingecko',
+    version: '1.0.0',
+    fields: {
+      prices: {
+        type: 'array',
+        required: true,
+        items: {
+          type: 'array',
+          items: { type: 'number', unit: 'usd' },
+        },
+      },
+    },
+  },
+  horizon: {
+    provider: 'horizon',
+    version: '1.0.0',
+    fields: {
+      _embedded: {
+        type: 'object',
+        required: true,
+        fields: {
+          records: { type: 'array', required: true, items: { type: 'object' } },
+        },
+      },
+    },
+  },
+  defillama: {
+    provider: 'defillama',
+    version: '1.0.0',
+    fields: {
+      coins: { type: 'object', required: true },
+    },
+  },
+};
+
+export function getProviderShape(provider: ProviderId): ResponseShape {
+  return PROVIDER_SHAPES[provider];
+}
